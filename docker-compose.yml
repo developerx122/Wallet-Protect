@@ -1,0 +1,65 @@
+# ═══════════════════════════════════════════════════════════════════
+# 🛡️ WALLET PROTECT - DOCKER COMPOSE
+# ═══════════════════════════════════════════════════════════════════
+
+version: '3.8'
+
+services:
+  wallet-protect:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wallet-protect-engine
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgresql://walletprotect:${DB_PASSWORD:-wp_secret}@db:5432/wallet_protect
+      - TARGET_HANDLE=${TARGET_HANDLE}
+      - X_SCRAPER_COOKIES=${X_SCRAPER_COOKIES}
+      - SOLANA_RPC_URL=${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
+      - DEPLOYER_PRIVATE_KEY=${DEPLOYER_PRIVATE_KEY}
+      - TOKEN_DESCRIPTION=${TOKEN_DESCRIPTION:-Protected by Wallet Protect 🛡️}
+      - LOGO_PATH=/app/assets/logo.png
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - POLL_INTERVAL_MS=${POLL_INTERVAL_MS:-60000}
+      - FETCH_LIMIT=${FETCH_LIMIT:-100}
+      - LAUNCH_ENABLED=${LAUNCH_ENABLED:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - wp-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    image: postgres:16-alpine
+    container_name: wallet-protect-db
+    environment:
+      - POSTGRES_USER=walletprotect
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-wp_secret}
+      - POSTGRES_DB=wallet_protect
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U walletprotect -d wallet_protect"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - wp-network
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  wp-network:
+    driver: bridge

@@ -1,0 +1,75 @@
+// ═══════════════════════════════════════════════════════════════════
+// 🛡️ WALLET PROTECT - PRISMA SCHEMA
+// ═══════════════════════════════════════════════════════════════════
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LaunchStatus {
+  pending
+  processing
+  launched
+  failed
+  skipped
+}
+
+model Follower {
+  id            String        @id @default(uuid())
+  username      String        @unique
+  displayName   String?       @map("display_name")
+  profileUrl    String?       @map("profile_url")
+  avatarUrl     String?       @map("avatar_url")
+  twitterId     String?       @unique @map("twitter_id")
+  detectedAt    DateTime      @default(now()) @map("detected_at")
+  status        LaunchStatus  @default(pending)
+  launchedAt    DateTime?     @map("launched_at")
+  tokenAddress  String?       @map("token_address")
+  tokenName     String?       @map("token_name")
+  tokenSymbol   String?       @map("token_symbol")
+  metadataUri   String?       @map("metadata_uri")
+  txSignature   String?       @map("tx_signature")
+  pumpUrl       String?       @map("pump_url")
+  errorMessage  String?       @map("error_message")
+  retryCount    Int           @default(0) @map("retry_count")
+  lastRetryAt   DateTime?     @map("last_retry_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  
+  logs          LaunchLog[]
+  
+  @@map("followers")
+  @@index([status])
+  @@index([detectedAt])
+  @@index([launchedAt])
+}
+
+model LaunchLog {
+  id          String    @id @default(uuid())
+  followerId  String    @map("follower_id")
+  follower    Follower  @relation(fields: [followerId], references: [id], onDelete: Cascade)
+  action      String
+  details     Json?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  
+  @@map("launch_logs")
+  @@index([followerId])
+  @@index([action])
+}
+
+model SystemState {
+  id            String    @id @default("singleton")
+  lastPollAt    DateTime? @map("last_poll_at")
+  lastCursor    String?   @map("last_cursor")
+  totalLaunches Int       @default(0) @map("total_launches")
+  totalFailed   Int       @default(0) @map("total_failed")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  
+  @@map("system_state")
+}
